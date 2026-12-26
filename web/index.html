@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Dog Run: Overdrive</title>
+  <style>
+    :root {
+      --bg: #08121f;
+      --panel: rgba(9, 20, 36, 0.78);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --mint: #34d399;
+      --pink: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .pill .label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .pill .val {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .pill.gold .val { color: var(--gold); }
+    .pill.accent .val { color: var(--accent); }
+    .pill.combo {
+      border-color: rgba(251, 191, 36, 0.6);
+      background: rgba(120, 53, 15, 0.45);
+      animation: pulse 0.45s ease infinite alternate;
+    }
+    .pill.combo .val { color: #fde68a; }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .zoomies-wrap {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .zoomies-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+    }
+
+    .zoomies-bar {
+      width: 150px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .zoomies-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #a78bfa, #fb7185, #fbbf24);
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    .zoomies-wrap.ready {
+      border-color: rgba(251, 191, 36, 0.8);
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.35);
+    }
+    .zoomies-wrap.ready .zoomies-label {
+      color: #fde68a;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      color: var(--text);
+      border-radius: 12px;
+      width: 40px;
+      height: 40px;
+      font-size: 17px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .icon-btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.35); }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 14, 27, 0.56);
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .card {
+      width: min(560px, 100%);
+      background: rgba(11, 24, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 6vw, 48px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.02;
+      background: linear-gradient(135deg, #fff 0%, #bae6fd 50%, #fde68a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 14.5px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .dogs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .dog-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 12px 10px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .dog-card:hover {
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateY(-2px);
+    }
+    .dog-card.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+    }
+
+    .dog-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      margin: 0 auto 8px;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+    }
+
+    .dog-name {
+      font-weight: 800;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .dog-perk {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .cta {
+      width: 100%;
+      padding: 15px 24px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #03121e;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .cta:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .cta:active { transform: translateY(1px); }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      margin-right: 4px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 12px 8px;
+    }
+    .stat-box .s-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--text);
+    }
+    .stat-box .s-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 2px;
+    }
+
+    .powerup-strip {
+      position: fixed;
+      top: 74px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .pu-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Live HUD -->
+  <div class="hud" id="hud">
+    <div class="hud-group">
+      <div class="pill">
+        <span class="label">Score</span>
+        <span class="val" id="scoreVal">0</span>
+      </div>
+      <div class="pill gold">
+        <span class="label">Best</span>
+        <span class="val" id="bestVal">0</span>
+      </div>
+      <div class="pill accent">
+        <span class="label">💎</span>
+        <span class="val" id="gemsVal">0</span>
+      </div>
+      <div class="pill combo" id="comboPill" style="display:none;">
+        <span class="val" id="comboVal">×2</span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <div class="pill">
+        <span class="label" id="biomeLabel">SUNNY PARK</span>
+        <span class="val" id="distVal">0m</span>
+      </div>
+      <button class="icon-btn" id="soundBtn" title="Toggle Sound">🔊</button>
+      <button class="icon-btn" id="pauseBtn" title="Pause (P)">⏸</button>
+    </div>
+  </div>
+
+  <div class="powerup-strip" id="powerupStrip"></div>
+
+  <div class="zoomies-wrap" id="zoomiesWrap">
+    <span class="zoomies-label" id="zoomiesLabel">ZOOMIES</span>
+    <div class="zoomies-bar"><div class="zoomies-fill" id="zoomiesFill"></div></div>
+    <span class="zoomies-label" id="zoomiesKey">SHIFT</span>
+  </div>
+
+  <!-- Start / Character Select -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="badge">Project-D · Reimagined</div>
+      <h1>DOG RUN<br>OVERDRIVE</h1>
+      <p class="subtitle">Pick your runner, chase golden gems, duck flying pigeons, and unleash <strong>ZOOMIES</strong> across four dynamic biomes.</p>
+
+      <div class="dogs" id="dogPicker">
+        <div class="dog-card selected" data-dog="corgi">
+          <div class="dog-swatch" style="background: rgba(245,158,11,0.2);">🐶</div>
+          <div class="dog-name">Biscuit</div>
+          <div class="dog-perk">Corgi · Floaty jump & magnet pull</div>
+        </div>
+        <div class="dog-card" data-dog="husky">
+          <div class="dog-swatch" style="background: rgba(56,189,248,0.2);">🐺</div>
+          <div class="dog-name">Nova</div>
+          <div class="dog-perk">Husky · Starts with Bubble Shield</div>
+        </div>
+        <div class="dog-card" data-dog="shiba">
+          <div class="dog-swatch" style="background: rgba(251,113,133,0.2);">🦊</div>
+          <div class="dog-name">Mochi</div>
+          <div class="dog-perk">Shiba · Faster Zoomies & combo boost</div>
+        </div>
+      </div>
+
+      <button class="cta" id="startBtn">PLAY NOW</button>
+
+      <div class="controls">
+        <span><kbd>Space</kbd>/<kbd>↑</kbd> Jump ×2</span>
+        <span><kbd>↓</kbd>/<kbd>S</kbd> Slide / Slam</span>
+        <span><kbd>Shift</kbd>/<kbd>→</kbd> Zoomies!</span>
+        <span><kbd>P</kbd> Pause</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <div class="badge" id="goBadge">Run Complete</div>
+      <h1 id="goTitle">GOOD BOY!</h1>
+      <p class="subtitle" id="goSubtitle">You dashed through the park in style.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="s-val" id="goScore">0</div>
+          <div class="s-lbl">Score</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" id="goDist">0m</div>
+          <div class="s-lbl">Distance</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-val" id="goGems">0</div>
+          <div class="s-lbl">Gems</div>
+        </div>
+      </div>
+      <button class="cta" id="retryBtn">RUN AGAIN</button>
+      <div class="controls">
+        <span><kbd>Space</kbd>/<kbd>R</kbd> Instant Restart</span>
+        <span><kbd>M</kbd> Change Dog</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+
+      // DOM elements
+      const scoreVal = document.getElementById('scoreVal');
+      const bestVal = document.getElementById('bestVal');
+      const gemsVal = document.getElementById('gemsVal');
+      const distVal = document.getElementById('distVal');
+      const biomeLabel = document.getElementById('biomeLabel');
+      const comboPill = document.getElementById('comboPill');
+      const comboVal = document.getElementById('comboVal');
+      const zoomiesWrap = document.getElementById('zoomiesWrap');
+      const zoomiesFill = document.getElementById('zoomiesFill');
+      const zoomiesLabel = document.getElementById('zoomiesLabel');
+      const powerupStrip = document.getElementById('powerupStrip');
+      const startOverlay = document.getElementById('startOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const soundBtn = document.getElementById('soundBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+
+      // Persistent stats
+      let bestScore = Number(localStorage.getItem('dogrun_best') || 0);
+      let totalGemsBank = Number(localStorage.getItem('dogrun_gems') || 0);
+      bestVal.textContent = bestScore;
+
+      // Dog profiles
+      const DOGS = {
+        corgi: {
+          name: 'Biscuit',
+          coat: '#f59e0b',
+          coatDark: '#b45309',
+          belly: '#fef3c7',
+          scarf: '#38bdf8',
+          earSize: 1.15,
+          bodyLen: 1.08,
+          gravityScale: 0.90,
+          magnetBase: 72,
+          zoomiesRate: 1.0,
+          startShield: false,
+          comboBonus: 0,
+        },
+        husky: {
+          name: 'Nova',
+          coat: '#94a3b8',
+          coatDark: '#334155',
+          belly: '#f8fafc',
+          scarf: '#fb7185',
+          earSize: 1.0,
+          bodyLen: 1.0,
+          gravityScale: 1.0,
+          magnetBase: 28,
+          zoomiesRate: 1.0,
+          startShield: true,
+          comboBonus: 0,
+        },
+        shiba: {
+          name: 'Mochi',
+          coat: '#fb923c',
+          coatDark: '#c2410c',
+          belly: '#ffedd5',
+          scarf: '#34d399',
+          earSize: 0.95,
+          bodyLen: 0.98,
+          gravityScale: 1.0,
+          magnetBase: 32,
+          zoomiesRate: 1.38,
+          startShield: false,
+          comboBonus: 1,
+        },
+      };
+
+      let selectedDogKey = localStorage.getItem('dogrun_dog') || 'corgi';
+
+      // Biomes (blend smoothly every 350m)
+      const BIOMES = [
+        {
+          name: 'SUNNY PARK',
+          skyTop: [70, 172, 245],
+          skyBot: [194, 238, 255],
+          hillFar: [74, 158, 128],
+          hillNear: [44, 130, 88],
+          ground: [61, 168, 92],
+          groundDeep: [38, 108, 60],
+          sunColor: '#fde68a',
+          stars: 0,
+        },
+        {
+          name: 'SUNSET COAST',
+          skyTop: [67, 41, 122],
+          skyBot: [251, 146, 60],
+          hillFar: [112, 58, 110],
+          hillNear: [74, 34, 82],
+          ground: [92, 56, 78],
+          groundDeep: [48, 27, 44],
+          sunColor: '#fda4af',
+          stars: 0.25,
+        },
+        {
+          name: 'NEON CITY',
+          skyTop: [10, 16, 46],
+          skyBot: [34, 28, 92],
+          hillFar: [26, 36, 80],
+          hillNear: [18, 24, 58],
+          ground: [32, 42, 74],
+          groundDeep: [16, 22, 44],
+          sunColor: '#e0f2fe',
+          stars: 1.0,
+        },
+        {
+          name: 'MISTY DAWN',
+          skyTop: [17, 68, 88],
+          skyBot: [153, 246, 228],
+          hillFar: [20, 104, 106],
+          hillNear: [15, 76, 82],
+          ground: [22, 122, 108],
+          groundDeep: [12, 68, 64],
+          sunColor: '#fef9c3',
+          stars: 0.15,
+        },
+      ];
+
+      // Web Audio synth (zero external files!)
+      let audioCtx = null;
+      let soundOn = true;
+
+      function ensureAudio() {
+        if (!soundOn) return null;
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type = 'sine', vol = 0.12, endFreq = null) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+
+      const SFX = {
+        jump: () => playTone(320, 0.14, 'triangle', 0.14, 620),
+        doubleJump: () => playTone(520, 0.18, 'sine', 0.15, 980),
+        slam: () => playTone(160, 0.22, 'sawtooth', 0.12, 48),
+        gem: (combo) => {
+          const base = 660 + Math.min(combo, 8) * 55;
+          playTone(base, 0.09, 'sine', 0.11, base * 1.25);
+        },
+        ball: () => {
+          playTone(587, 0.09, 'triangle', 0.14);
+          setTimeout(() => playTone(880, 0.12, 'triangle', 0.14), 60);
+          setTimeout(() => playTone(1175, 0.2, 'sine', 0.15), 120);
+        },
+        powerup: () => {
+          [440, 554, 659, 880].forEach((f, i) =>
+            setTimeout(() => playTone(f, 0.12, 'triangle', 0.12), i * 50)
+          );
+        },
+        zoomies: () => {
+          playTone(220, 0.35, 'sawtooth', 0.12, 880);
+          playTone(440, 0.4, 'triangle', 0.1, 1320);
+        },
+        smash: () => playTone(140, 0.16, 'square', 0.12, 42),
+        shieldBreak: () => playTone(760, 0.24, 'sawtooth', 0.13, 180),
+        hurt: () => playTone(200, 0.35, 'sawtooth', 0.15, 60),
+      };
+
+      // Responsive canvas
+      let W = 1280, H = 720, groundY = 560;
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        groundY = Math.round(H * 0.78);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Static stars for night sky
+      const stars = Array.from({ length: 65 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.55,
+        r: 0.8 + Math.random() * 1.9,
+        tw: Math.random() * Math.PI * 2,
+      }));
+
+      // Game State
+      let state = 'start'; // start | playing | paused | gameover
+      let score = 0;
+      let distance = 0;
+      let gems = 0;
+      let speed = 420;
+      let scrollX = 0;
+      let combo = 1;
+      let comboTimer = 0;
+      let zoomiesCharge = 0; // 0..100
+      let zoomiesTimer = 0;
+      let magnetTimer = 0;
+      let hasShield = false;
+      let shake = 0;
+      let hitstop = 0;
+      let worldTime = 0;
+
+      let spawnObsTimer = 1.1;
+      let spawnGemTimer = 0.6;
+      let spawnPuTimer = 7.5;
+
+      const player = {
+        x: 170,
+        y: 0,
+        vy: 0,
+        jumpsLeft: 2,
+        ducking: false,
+        slamming: false,
+        onGround: true,
+        squash: 1,
+        stretch: 1,
+        runPhase: 0,
+        blinkTimer: 2.5,
+      };
+
+      let obstacles = [];
+      let pickups = [];
+      let particles = [];
+      let popups = [];
+      let clouds = Array.from({ length: 6 }, (_, i) => ({
+        x: (i / 6) * 1400 + Math.random() * 180,
+        y: 70 + Math.random() * 160,
+        s: 0.65 + Math.random() * 0.85,
+        spd: 14 + Math.random() * 18,
+      }));
+
+      function resetRun() {
+        const dog = DOGS[selectedDogKey];
+        score = 0;
+        distance = 0;
+        gems = 0;
+        speed = 430;
+        scrollX = 0;
+        combo = 1 + dog.comboBonus;
+        comboTimer = dog.comboBonus > 0 ? 4.0 : 0;
+        zoomiesCharge = 20;
+        zoomiesTimer = 0;
+        magnetTimer = 0;
+        hasShield = dog.startShield;
+        shake = 0;
+        hitstop = 0;
+
+        spawnObsTimer = 1.2;
+        spawnGemTimer = 0.5;
+        spawnPuTimer = 6.0;
+
+        player.x = Math.min(200, W * 0.2);
+        player.y = groundY;
+        player.vy = 0;
+        player.jumpsLeft = 2;
+        player.ducking = false;
+        player.slamming = false;
+        player.onGround = true;
+        player.squash = 1;
+        player.stretch = 1;
+        player.runPhase = 0;
+
+        obstacles = [];
+        pickups = [];
+        particles = [];
+        popups = [];
+        updateHud();
+      }
+
+      // Utility color lerp
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function lerpRgb(c1, c2, t) {
+        return `rgb(${Math.round(lerp(c1[0], c2[0], t))}, ${Math.round(lerp(c1[1], c2[1], t))}, ${Math.round(lerp(c1[2], c2[2], t))})`;
+      }
+
+      function spawnParticles(x, y, color, count = 10, spd = 220, size = 5, gravity = 500) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const v = (0.35 + Math.random() * 0.85) * spd;
+          particles.push({
+            x, y,
+            vx: Math.cos(ang) * v,
+            vy: Math.sin(ang) * v - 60,
+            life: 0.45 + Math.random() * 0.4,
+            maxLife: 0.85,
+            size: size * (0.6 + Math.random() * 0.8),
+            color,
+            gravity,
+          });
+        }
+      }
+
+      function spawnPopup(x, y, text, color = '#fde68a', size = 20) {
+        popups.push({ x, y, vy: -75, text, color, size, life: 0.85, maxLife: 0.85 });
+      }
+
+      // Actions
+      function doJump() {
+        if (state !== 'playing') return;
+        const dog = DOGS[selectedDogKey];
+        if (player.onGround) {
+          player.vy = -660 * (dog.gravityScale < 1 ? 1.03 : 1);
+          player.onGround = false;
+          player.jumpsLeft = 1;
+          player.ducking = false;
+          player.squash = 0.82;
+          player.stretch = 1.24;
+          spawnParticles(player.x, groundY, '#e2e8f0', 7, 130, 4, 240);
+          SFX.jump();
+        } else if (player.jumpsLeft > 0) {
+          player.vy = -610;
+          player.jumpsLeft--;
+          player.slamming = false;
+          player.squash = 0.85;
+          player.stretch = 1.22;
+          spawnParticles(player.x, player.y - 10, '#38bdf8', 10, 170, 4.5, 120);
+          SFX.doubleJump();
+        }
+      }
+
+      function doDuck(active) {
+        if (state !== 'playing') return;
+        if (active && !player.onGround && !player.slamming) {
+          player.slamming = true;
+          player.vy = 980;
+          SFX.slam();
+        }
+        player.ducking = active;
+      }
+
+      function triggerZoomies() {
+        if (state !== 'playing') return;
+        if (zoomiesCharge >= 100 && zoomiesTimer <= 0) {
+          zoomiesCharge = 0;
+          zoomiesTimer = 5.0;
+          shake = 10;
+          spawnPopup(player.x + 20, player.y - 90, 'ZOOMIES!!', '#fde68a', 26);
+          spawnParticles(player.x, player.y - 25, '#fbbf24', 22, 340, 6, 120);
+          SFX.zoomies();
+        }
+      }
+
+      // Spawners
+      function spawnObstacle() {
+        const r = Math.random();
+        if (r < 0.32) {
+          // Fire hydrant
+          obstacles.push({ type: 'hydrant', x: W + 80, y: groundY, w: 38, h: 52 });
+        } else if (r < 0.62) {
+          // Spiky hedge / bush
+          obstacles.push({ type: 'hedge', x: W + 80, y: groundY, w: 62, h: 48 });
+        } else if (r < 0.82 && distance > 40) {
+          // Rolling tire
+          obstacles.push({ type: 'tire', x: W + 80, y: groundY, w: 48, h: 48, rot: 0, extraSpeed: 130 });
+        } else {
+          // Flying pigeon/drone at duckable height
+          const high = Math.random() < 0.5;
+          obstacles.push({
+            type: 'bird',
+            x: W + 80,
+            y: groundY - (high ? 94 : 62),
+            w: 52,
+            h: 34,
+            wing: Math.random() * 6,
+            extraSpeed: 90,
+          });
+        }
+      }
+
+      function spawnGemArc() {
+        const count = 4 + Math.floor(Math.random() * 3);
+        const startX = W + 60;
+        const baseHeight = Math.random() < 0.45 ? 118 : 42;
+        for (let i = 0; i < count; i++) {
+          const arcY = Math.sin((i / (count - 1)) * Math.PI) * 58;
+          pickups.push({
+            type: 'gem',
+            x: startX + i * 44,
+            y: groundY - baseHeight - arcY,
+            r: 12,
+            bob: i * 0.6,
+          });
+        }
+      }
+
+      function spawnPowerup() {
+        const roll = Math.random();
+        const type = roll < 0.36 ? 'magnet' : roll < 0.68 ? 'shield' : 'ball';
+        pickups.push({
+          type,
+          x: W + 80,
+          y: groundY - (85 + Math.random() * 75),
+          r: type === 'ball' ? 16 : 18,
+          bob: Math.random() * 6,
+        });
+      }
+
+      // Input handlers
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          if (state === 'start') {
+            startGame();
+          } else if (state === 'gameover') {
+            startGame();
+          } else {
+            doJump();
+          }
+        } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          doDuck(true);
+        } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+          triggerZoomies();
+        } else if (e.code === 'KeyP' || e.code === 'Escape') {
+          togglePause();
+        } else if (e.code === 'KeyR' && state === 'gameover') {
+          startGame();
+        } else if (e.code === 'KeyM' && state === 'gameover') {
+          gameOverOverlay.classList.add('hidden');
+          startOverlay.classList.remove('hidden');
+          state = 'start';
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') doDuck(false);
+      });
+
+      // Touch / click controls
+      let touchStartY = null;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (state !== 'playing') return;
+        touchStartY = e.clientY;
+        if (zoomiesCharge >= 100 && e.clientX > W * 0.72) {
+          triggerZoomies();
+        } else {
+          doJump();
+        }
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (touchStartY !== null && e.clientY - touchStartY > 45) {
+          doDuck(true);
+        }
+      });
+      canvas.addEventListener('pointerup', () => {
+        touchStartY = null;
+        doDuck(false);
+      });
+
+      // UI wiring
+      document.querySelectorAll('.dog-card').forEach((card) => {
+        if (card.dataset.dog === selectedDogKey) card.classList.add('selected');
+        else card.classList.remove('selected');
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.dog-card').forEach((c) => c.classList.remove('selected'));
+          card.classList.add('selected');
+          selectedDogKey = card.dataset.dog;
+          localStorage.setItem('dogrun_dog', selectedDogKey);
+          playTone(540, 0.08, 'triangle', 0.1, 720);
+        });
+      });
+
+      function startGame() {
+        ensureAudio();
+        startOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        resetRun();
+        state = 'playing';
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          state = 'paused';
+          pauseBtn.textContent = '▶';
+        } else if (state === 'paused') {
+          state = 'playing';
+          pauseBtn.textContent = '⏸';
+        }
+      }
+
+      document.getElementById('startBtn').addEventListener('click', startGame);
+      document.getElementById('retryBtn').addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', togglePause);
+      soundBtn.addEventListener('click', () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? '🔊' : '🔇';
+      });
+
+      function endGame() {
+        state = 'gameover';
+        SFX.hurt();
+        shake = 18;
+        spawnParticles(player.x, player.y - 25, '#fb7185', 24, 300, 5.5, 420);
+
+        const finalScore = Math.floor(score);
+        const isNewBest = finalScore > bestScore;
+        if (isNewBest) {
+          bestScore = finalScore;
+          localStorage.setItem('dogrun_best', String(bestScore));
+        }
+        totalGemsBank += gems;
+        localStorage.setItem('dogrun_gems', String(totalGemsBank));
+
+        document.getElementById('goBadge').textContent = isNewBest ? '🏆 NEW HIGH SCORE' : 'Run Complete';
+        document.getElementById('goTitle').textContent = isNewBest ? 'LEGENDARY!' : 'GOOD BOY!';
+        document.getElementById('goSubtitle').textContent = `${DOGS[selectedDogKey].name} sprinted ${Math.floor(distance)}m across the horizon.`;
+        document.getElementById('goScore').textContent = finalScore;
+        document.getElementById('goDist').textContent = `${Math.floor(distance)}m`;
+        document.getElementById('goGems').textContent = gems;
+        bestVal.textContent = bestScore;
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function updateHud() {
+        scoreVal.textContent = Math.floor(score);
+        gemsVal.textContent = gems;
+        distVal.textContent = `${Math.floor(distance)}m`;
+        if (combo > 1) {
+          comboPill.style.display = 'flex';
+          comboVal.textContent = `×${combo}`;
+        } else {
+          comboPill.style.display = 'none';
+        }
+        const zPct = zoomiesTimer > 0 ? (zoomiesTimer / 5.0) * 100 : zoomiesCharge;
+        zoomiesFill.style.width = `${Math.max(0, Math.min(100, zPct))}%`;
+        const ready = zoomiesCharge >= 100 && zoomiesTimer <= 0;
+        zoomiesWrap.classList.toggle('ready', ready);
+        zoomiesLabel.textContent = zoomiesTimer > 0 ? 'ZOOMING!' : ready ? 'READY!' : 'ZOOMIES';
+
+        const activePu = [];
+        if (hasShield) activePu.push('<div class="pu-pill">🛡️ Bubble Shield</div>');
+        if (magnetTimer > 0) activePu.push(`<div class="pu-pill">🧲 Magnet ${magnetTimer.toFixed(1)}s</div>`);
+        if (zoomiesTimer > 0) activePu.push(`<div class="pu-pill">⚡ Zoomies ${zoomiesTimer.toFixed(1)}s</div>`);
+        powerupStrip.innerHTML = activePu.join('');
+      }
+
+      // Game Loop
+      let lastTs = performance.now();
+      function frame(ts) {
+        const rawDt = Math.min((ts - lastTs) / 1000, 0.05);
+        lastTs = ts;
+
+        if (state === 'playing') {
+          if (hitstop > 0) {
+            hitstop -= rawDt;
+          } else {
+            update(rawDt);
+          }
+        } else if (state === 'start') {
+          // Gentle alive background animation
+          worldTime += rawDt;
+          scrollX += 110 * rawDt;
+          player.runPhase += rawDt * 8;
+          player.y = groundY;
+          clouds.forEach((c) => {
+            c.x -= c.spd * rawDt;
+            if (c.x < -180) c.x = W + 160;
+          });
+        }
+
+        render();
+        requestAnimationFrame(frame);
+      }
+
+      function update(dt) {
+        worldTime += dt;
+        const dog = DOGS[selectedDogKey];
+        const effectiveSpeed = zoomiesTimer > 0 ? speed * 1.68 : speed;
+
+        // Progressive speed ramp
+        speed = Math.min(820, speed + dt * 6.5);
+        scrollX += effectiveSpeed * dt;
+        distance += (effectiveSpeed * dt) / 28;
+        score += dt * (effectiveSpeed / 30) * combo;
+
+        // Combo decay
+        if (comboTimer > 0) {
+          comboTimer -= dt;
+          if (comboTimer <= 0) combo = 1;
+        }
+
+        // Timers
+        if (zoomiesTimer > 0) {
+          zoomiesTimer -= dt;
+          if (Math.random() < 0.7) {
+            const rainbow = ['#38bdf8', '#a78bfa', '#fb7185', '#fbbf24', '#34d399'];
+            particles.push({
+              x: player.x - 18,
+              y: player.y - 18 - Math.random() * 28,
+              vx: -effectiveSpeed * 0.45,
+              vy: (Math.random() - 0.5) * 40,
+              life: 0.35,
+              maxLife: 0.35,
+              size: 5 + Math.random() * 5,
+              color: rainbow[Math.floor(Math.random() * rainbow.length)],
+              gravity: 0,
+            });
+          }
+        } else {
+          zoomiesCharge = Math.min(100, zoomiesCharge + dt * 2.2 * dog.zoomiesRate);
+        }
+
+        if (magnetTimer > 0) magnetTimer -= dt;
+        if (shake > 0) shake = Math.max(0, shake - dt * 32);
+
+        // Physics for player
+        const grav = 1850 * dog.gravityScale;
+        if (!player.onGround) {
+          player.vy += grav * dt;
+          player.y += player.vy * dt;
+          if (player.y >= groundY) {
+            player.y = groundY;
+            if (player.slamming) {
+              player.slamming = false;
+              shake = 9;
+              spawnParticles(player.x, groundY, '#38bdf8', 16, 260, 5, 320);
+              spawnPopup(player.x, groundY - 45, 'SLAM!', '#38bdf8', 18);
+            } else {
+              spawnParticles(player.x, groundY, '#cbd5e1', 5, 110, 3.5, 220);
+            }
+            player.vy = 0;
+            player.onGround = true;
+            player.jumpsLeft = 2;
+            player.squash = 1.24;
+            player.stretch = 0.78;
+          }
+        }
+
+        player.squash = lerp(player.squash, 1, dt * 11);
+        player.stretch = lerp(player.stretch, 1, dt * 11);
+        player.runPhase += dt * (effectiveSpeed / 30);
+        player.blinkTimer -= dt;
+        if (player.blinkTimer < -0.14) player.blinkTimer = 2.2 + Math.random() * 2.4;
+
+        // Clouds
+        clouds.forEach((c) => {
+          c.x -= (c.spd + effectiveSpeed * 0.04) * dt;
+          if (c.x < -180) {
+            c.x = W + 160 + Math.random() * 140;
+            c.y = 60 + Math.random() * 170;
+          }
+        });
+
+        // Spawning
+        spawnObsTimer -= dt;
+        if (spawnObsTimer <= 0) {
+          spawnObstacle();
+          const minGap = Math.max(0.62, 1.38 - (speed - 420) / 760);
+          spawnObsTimer = minGap + Math.random() * 0.45;
+        }
+        spawnGemTimer -= dt;
+        if (spawnGemTimer <= 0) {
+          spawnGemArc();
+          spawnGemTimer = 1.9 + Math.random() * 1.4;
+        }
+        spawnPuTimer -= dt;
+        if (spawnPuTimer <= 0) {
+          spawnPowerup();
+          spawnPuTimer = 9 + Math.random() * 6;
+        }
+
+        // Player hitbox (generous & fair)
+        const pH = player.ducking && player.onGround ? 30 : 52;
+        const pW = 46;
+        const px = player.x - pW * 0.42;
+        const py = player.y - pH;
+
+        // Obstacles
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+          const o = obstacles[i];
+          o.x -= (effectiveSpeed + (o.extraSpeed || 0)) * dt;
+          if (o.type === 'tire') o.rot -= dt * 11;
+          if (o.type === 'bird') o.wing += dt * 14;
+
+          if (o.x < -120) {
+            obstacles.splice(i, 1);
+            continue;
+          }
+
+          // Check collision
+          const ox = o.x - o.w / 2 + 5;
+          const oy = o.y - o.h + 5;
+          const ow = o.w - 10;
+          const oh = o.h - 8;
+
+          if (px < ox + ow && px + pW > ox && py < oy + oh && py + pH > oy) {
+            if (zoomiesTimer > 0) {
+              // Smash right through!
+              obstacles.splice(i, 1);
+              score += 50 * combo;
+              hitstop = 0.035;
+              shake = 9;
+              spawnParticles(o.x, o.y - o.h / 2, '#fbbf24', 16, 290, 5.5, 420);
+              spawnPopup(o.x, o.y - o.h - 10, `SMASH +${50 * combo}`, '#fbbf24', 19);
+              SFX.smash();
+            } else if (hasShield) {
+              hasShield = false;
+              obstacles.splice(i, 1);
+              shake = 12;
+              hitstop = 0.05;
+              spawnParticles(player.x, player.y - 26, '#38bdf8', 18, 280, 5, 220);
+              spawnPopup(player.x, player.y - 70, 'SHIELD SAVED!', '#38bdf8', 20);
+              SFX.shieldBreak();
+            } else {
+              endGame();
+              return;
+            }
+          }
+        }
+
+        // Pickups
+        const magnetRange = magnetTimer > 0 ? 250 : dog.magnetBase;
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const p = pickups[i];
+          p.x -= effectiveSpeed * dt;
+          p.bob += dt * 5;
+          if (p.type === 'gem' && (magnetTimer > 0 || zoomiesTimer > 0 || Math.hypot(p.x - player.x, p.y - (player.y - 28)) < magnetRange)) {
+            const dx = player.x - p.x;
+            const dy = (player.y - 28) - p.y;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            const pull = zoomiesTimer > 0 ? 920 : 640;
+            p.x += (dx / dist) * pull * dt;
+            p.y += (dy / dist) * pull * dt;
+          }
+
+          if (p.x < -80) {
+            pickups.splice(i, 1);
+            continue;
+          }
+
+          const dist = Math.hypot(p.x - player.x, p.y - (player.y - pH * 0.5));
+          if (dist < p.r + 30) {
+            pickups.splice(i, 1);
+            if (p.type === 'gem') {
+              gems++;
+              combo = Math.min(5, combo + (comboTimer > 0.2 ? 1 : 0));
+              comboTimer = 2.6;
+              const pts = 15 * combo;
+              score += pts;
+              zoomiesCharge = Math.min(100, zoomiesCharge + 6 * dog.zoomiesRate);
+              spawnParticles(p.x, p.y, '#fde68a', 6, 150, 3.5, 160);
+              spawnPopup(p.x, p.y - 12, `+${pts}`, '#fde68a', 15);
+              SFX.gem(combo);
+            } else if (p.type === 'ball') {
+              score += 100 * combo;
+              zoomiesCharge = Math.min(100, zoomiesCharge + 28);
+              spawnParticles(p.x, p.y, '#bef264', 14, 240, 5, 200);
+              spawnPopup(p.x, p.y - 16, `BONUS +${100 * combo}`, '#bef264', 20);
+              SFX.ball();
+            } else if (p.type === 'magnet') {
+              magnetTimer = 7.5;
+              spawnPopup(p.x, p.y - 18, 'MAGNET!', '#fb7185', 20);
+              spawnParticles(p.x, p.y, '#fb7185', 14, 220, 4.5, 140);
+              SFX.powerup();
+            } else if (p.type === 'shield') {
+              hasShield = true;
+              spawnPopup(p.x, p.y - 18, 'SHIELD!', '#38bdf8', 20);
+              spawnParticles(p.x, p.y, '#38bdf8', 14, 220, 4.5, 140);
+              SFX.powerup();
+            }
+          }
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += pt.gravity * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Popups
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pp = popups[i];
+          pp.y += pp.vy * dt;
+          pp.life -= dt;
+          if (pp.life <= 0) popups.splice(i, 1);
+        }
+
+        updateHud();
+      }
+
+      // Rendering
+      function getBiomeBlend() {
+        const cycle = (distance / 280) % BIOMES.length;
+        const idx = Math.floor(cycle);
+        const next = (idx + 1) % BIOMES.length;
+        const frac = cycle - idx;
+        const t = frac > 0.72 ? (frac - 0.72) / 0.28 : 0;
+        return { a: BIOMES[idx], b: BIOMES[next], t };
+      }
+
+      function render() {
+        const { a, b, t } = getBiomeBlend();
+        biomeLabel.textContent = t < 0.5 ? a.name : b.name;
+
+        ctx.save();
+        if (shake > 0) {
+          ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        }
+
+        // Sky gradient
+        const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+        sky.addColorStop(0, lerpRgb(a.skyTop, b.skyTop, t));
+        sky.addColorStop(1, lerpRgb(a.skyBot, b.skyBot, t));
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Stars
+        const starAlpha = lerp(a.stars, b.stars, t);
+        if (starAlpha > 0.05) {
+          stars.forEach((st) => {
+            const tw = 0.55 + Math.sin(worldTime * 3 + st.tw) * 0.45;
+            ctx.fillStyle = `rgba(255,255,255,${starAlpha * tw})`;
+            ctx.beginPath();
+            ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // Sun / Moon disc
+        const sunX = W * 0.76;
+        const sunY = groundY * 0.34;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 110);
+        sunGlow.addColorStop(0, a.sunColor);
+        sunGlow.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+        sunGlow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 110, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Clouds
+        ctx.fillStyle = starAlpha > 0.6 ? 'rgba(148,163,184,0.16)' : 'rgba(255,255,255,0.68)';
+        clouds.forEach((c) => {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(c.s, c.s);
+          ctx.beginPath();
+          ctx.arc(0, 0, 26, 0, Math.PI * 2);
+          ctx.arc(26, -8, 30, 0, Math.PI * 2);
+          ctx.arc(58, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Far parallax hills
+        ctx.fillStyle = lerpRgb(a.hillFar, b.hillFar, t);
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        for (let x = 0; x <= W + 40; x += 40) {
+          const y = groundY - 82 - Math.sin((x + scrollX * 0.14) * 0.0045) * 44 - Math.cos((x + scrollX * 0.14) * 0.011) * 18;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, groundY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Near parallax hills / skyline
+        ctx.fillStyle = lerpRgb(a.hillNear, b.hillNear, t);
+        if (starAlpha > 0.6) {
+          // City skyline silhouette in Neon City
+          const bWidth = 64;
+          const offset = (scrollX * 0.28) % bWidth;
+          for (let x = -offset; x < W + bWidth; x += bWidth) {
+            const seed = Math.abs(Math.sin(Math.floor((x + scrollX * 0.28) / bWidth) * 12.9898));
+            const h = 75 + seed * 120;
+            ctx.fillStyle = lerpRgb(a.hillNear, b.hillNear, t);
+            ctx.fillRect(x, groundY - h, bWidth - 6, h);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+            for (let wy = groundY - h + 14; wy < groundY - 20; wy += 18) {
+              ctx.fillRect(x + 10, wy, 10, 8);
+              ctx.fillRect(x + 30, wy, 10, 8);
+            }
+          }
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(0, groundY);
+          for (let x = 0; x <= W + 30; x += 30) {
+            const y = groundY - 38 - Math.sin((x + scrollX * 0.32) * 0.008) * 26;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(W, groundY);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Ground strip
+        ctx.fillStyle = lerpRgb(a.ground, b.ground, t);
+        ctx.fillRect(0, groundY, W, 24);
+        ctx.fillStyle = lerpRgb(a.groundDeep, b.groundDeep, t);
+        ctx.fillRect(0, groundY + 24, W, H - groundY);
+
+        // Moving ground speed ticks
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        const tickGap = 76;
+        const off = scrollX % tickGap;
+        for (let x = -off; x < W; x += tickGap) {
+          ctx.fillRect(x, groundY + 8, 28, 4);
+        }
+
+        // Pickups
+        pickups.forEach((p) => drawPickup(p));
+
+        // Obstacles
+        obstacles.forEach((o) => drawObstacle(o));
+
+        // Dog runner
+        drawDog();
+
+        // Speed lines during Zoomies
+        if (zoomiesTimer > 0) {
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 12; i++) {
+            const ly = ((i * 89 + worldTime * 600) % (groundY - 40)) + 20;
+            const lx = W - ((worldTime * 1900 + i * 210) % (W + 240));
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.lineTo(lx + 90, ly);
+            ctx.stroke();
+          }
+        }
+
+        // Particles
+        particles.forEach((pt) => {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Floating score popups
+        popups.forEach((pp) => {
+          ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+          ctx.font = `900 ${pp.size}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = pp.color;
+          ctx.fillText(pp.text, pp.x, pp.y);
+        });
+        ctx.globalAlpha = 1;
+
+        // Pause banner
+        if (state === 'paused') {
+          ctx.fillStyle = 'rgba(6, 14, 27, 0.5)';
+          ctx.fillRect(0, 0, W, H);
+          ctx.font = '900 42px -apple-system, sans-serif';
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.fillText('PAUSED', W / 2, H / 2);
+          ctx.font = '600 16px -apple-system, sans-serif';
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText('Press P or Esc to resume', W / 2, H / 2 + 34);
+        }
+
+        ctx.restore();
+      }
+
+      function drawPickup(p) {
+        const y = p.y + Math.sin(p.bob) * 6;
+        ctx.save();
+        ctx.translate(p.x, y);
+
+        if (p.type === 'gem') {
+          ctx.shadowColor = '#fbbf24';
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.moveTo(0, -13);
+          ctx.lineTo(11, 0);
+          ctx.lineTo(0, 13);
+          ctx.lineTo(-11, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(0, -7);
+          ctx.lineTo(6, 0);
+          ctx.lineTo(0, 7);
+          ctx.lineTo(-6, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.type === 'ball') {
+          ctx.shadowColor = '#a3e635';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = '#bef264';
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(-12, 0, 11, -0.7, 0.7);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.type === 'shield' ? 'rgba(56,189,248,0.28)' : 'rgba(251,113,133,0.28)';
+          ctx.strokeStyle = p.type === 'shield' ? '#38bdf8' : '#fb7185';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.type === 'shield' ? '🛡️' : '🧲', 0, 1);
+        }
+        ctx.restore();
+      }
+
+      function drawObstacle(o) {
+        ctx.save();
+        ctx.translate(o.x, o.y);
+
+        if (o.type === 'hydrant') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(-15, -44, 30, 44, [10, 10, 3, 3]);
+          ctx.fill();
+          ctx.fillStyle = '#fca5a5';
+          ctx.fillRect(-20, -34, 40, 8);
+          ctx.fillStyle = '#b91c1c';
+          ctx.beginPath();
+          ctx.arc(0, -44, 12, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(0, -24, 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (o.type === 'hedge') {
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath();
+          ctx.arc(-18, -18, 18, 0, Math.PI * 2);
+          ctx.arc(0, -28, 22, 0, Math.PI * 2);
+          ctx.arc(18, -18, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fb7185';
+          [[-12, -24], [6, -34], [14, -14]].forEach(([bx, by]) => {
+            ctx.beginPath();
+            ctx.arc(bx, by, 4, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (o.type === 'tire') {
+          ctx.translate(0, -24);
+          ctx.rotate(o.rot);
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.arc(0, 0, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-2, -10, 4, 20);
+          ctx.fillRect(-10, -2, 20, 4);
+        } else if (o.type === 'bird') {
+          const flap = Math.sin(o.wing) * 14;
+          ctx.fillStyle = '#475569';
+          ctx.beginPath();
+          ctx.ellipse(0, -14, 22, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Wing
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.moveTo(-8, -16);
+          ctx.quadraticCurveTo(6, -36 + flap, 18, -14);
+          ctx.closePath();
+          ctx.fill();
+          // Beak
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(-22, -14);
+          ctx.lineTo(-32, -10);
+          ctx.lineTo(-22, -6);
+          ctx.closePath();
+          ctx.fill();
+          // Eye
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(-13, -17, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-14, -17, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawDog() {
+        const dog = DOGS[selectedDogKey];
+        const isDuck = player.ducking && player.onGround;
+        const swing = player.onGround ? Math.sin(player.runPhase) : 0.6;
+
+        // Ground shadow
+        const heightAbove = Math.max(0, groundY - player.y);
+        const shadowScale = Math.max(0.35, 1 - heightAbove / 280);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(player.x, groundY + 4, 28 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.scale(player.squash, isDuck ? 0.68 : player.stretch);
+
+        // Shield aura
+        if (hasShield) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, -28, 44, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Flowing scarf behind
+        ctx.strokeStyle = zoomiesTimer > 0 ? '#fde68a' : dog.scarf;
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(8, -32);
+        ctx.quadraticCurveTo(-18, -30 + Math.sin(worldTime * 18) * 6, -40, -24 + Math.cos(worldTime * 16) * 8);
+        ctx.stroke();
+
+        // Wagging tail
+        ctx.strokeStyle = dog.coatDark;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(-22, -26);
+        ctx.quadraticCurveTo(-34, -38 + Math.sin(worldTime * 22) * 10, -28, -48);
+        ctx.stroke();
+
+        // Back legs
+        ctx.strokeStyle = dog.coatDark;
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(-14, -14);
+        ctx.lineTo(-14 - swing * 12, -2);
+        ctx.moveTo(12, -14);
+        ctx.lineTo(12 + swing * 12, -2);
+        ctx.stroke();
+
+        // Torso
+        ctx.fillStyle = dog.coat;
+        ctx.beginPath();
+        ctx.roundRect(-26 * dog.bodyLen, -36, 52 * dog.bodyLen, 26, 13);
+        ctx.fill();
+
+        // Belly highlight
+        ctx.fillStyle = dog.belly;
+        ctx.beginPath();
+        ctx.ellipse(2, -16, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Front legs
+        ctx.strokeStyle = dog.coat;
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(-10, -14);
+        ctx.lineTo(-10 + swing * 14, -2);
+        ctx.moveTo(16, -14);
+        ctx.lineTo(16 - swing * 14, -2);
+        ctx.stroke();
+
+        // Head
+        ctx.fillStyle = dog.coat;
+        ctx.beginPath();
+        ctx.arc(22, -40, 17, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Ears
+        ctx.fillStyle = dog.coatDark;
+        ctx.beginPath();
+        ctx.moveTo(14, -52);
+        ctx.lineTo(8, -68 * dog.earSize + 4);
+        ctx.lineTo(22, -56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(22, -54);
+        ctx.lineTo(28, -70 * dog.earSize + 4);
+        ctx.lineTo(34, -52);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snout
+        ctx.fillStyle = dog.belly;
+        ctx.beginPath();
+        ctx.ellipse(34, -36, 10, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Nose
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(41, -38, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Happy eye (blinks occasionally)
+        if (player.blinkTimer > 0) {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(28, -44, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(29, -45, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(25, -44);
+          ctx.lineTo(31, -44);
+          ctx.stroke();
+        }
+
+        // Little pink tongue sticking out when zooming!
+        if (zoomiesTimer > 0 || !player.onGround) {
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(38, -30, 5, 3, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
